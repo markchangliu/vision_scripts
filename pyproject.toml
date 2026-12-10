@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vision_scripts"          # 发布到 PyPI 的名字，可以用连字符
+version = "0.1.0"
+description = "A library to help prepare datasets and evaluate detection and instance segmentation models"
+readme = "README.md"         # 确保根目录有这个文件，否则删掉这行
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+    { name = "MarkChangLiu", email = "markchangliu2@gmail.com" }
+]
+dependencies = [
+    # 这里写你的库运行时需要的第三方依赖，例如：
+    "opencv-python-headless==5.1.0.95",
+    "numpy==2.5.5",
+    "pillow==13.0.0"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]              # 关键：告诉 setuptools 去 src/ 下找包
