@@ -89,3 +89,117 @@ def get_files_with_suffixes(
                 break
 
         op(str(f), str(target))
+
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Iterable, Literal
+import shutil
+
+
+def _iter_files(root: Path) -> Iterable[Path]:
+    """递归遍历 root 下的所有文件。"""
+    for p in root.rglob("*"):
+        if p.is_file():
+            yield p
+
+
+def _normalize_suffixes(suffixes: Iterable[str]) -> set[str]:
+    """
+    规范化后缀列表：
+    - 大小写不敏感
+    - 统一成带点的形式（"mp4" -> ".mp4"，".MP4" -> ".mp4"）
+    - 空字符串 "" 保留，用于匹配无后缀文件
+    """
+    out: set[str] = set()
+    for s in suffixes:
+        if s == "":
+            out.add("")
+            continue
+        s = s.strip().lower()
+        if not s:
+            continue
+        if not s.startswith("."):
+            s = "." + s
+        out.add(s)
+    return out
+
+
+def _unique_dst(dst: Path) -> Path:
+    """若目标路径已存在，则自动加编号避免覆盖，例如 abc.mp4 -> abc_1.mp4。"""
+    if not dst.exists():
+        return dst
+    stem, suffix = dst.stem, dst.suffix
+    parent = dst.parent
+    i = 1
+    while True:
+        cand = parent / f"{stem}_{i}{suffix}"
+        if not cand.exists():
+            return cand
+        i += 1
+
+
+def get_files_by_another_folder(
+    src_root: str,
+    another_root: str,
+    dst_root: str,
+    suffixes: list[str],
+    mode: Literal["move", "copy"],
+) -> None:
+    """
+    根据 another_root 下的文件名 stem 列表，从 src_root 中筛选
+    后缀在 suffixes 中的文件，并移动或拷贝到 dst_root。
+
+    :param src_root:     源根目录 A
+    :param another_root: 参考根目录 B（用它的所有文件名 stem 建立目标列表）
+    :param dst_root:     目标根目录
+    :param suffixes:     后缀列表，例如 [".mp4", "mkv"]，带不带点都行，大小写不敏感
+    :param mode:         "move" 或 "copy"
+    """
+    if mode not in ("move", "copy"):
+        raise ValueError(f"mode 必须是 'move' 或 'copy'，当前: {mode!r}")
+
+    src_root_p = Path(src_root)
+    another_root_p = Path(another_root)
+    dst_root_p = Path(dst_root)
+
+    if not src_root_p.is_dir():
+        raise NotADirectoryError(f"src_root 不存在或不是文件夹: {src_root_p}")
+    if not another_root_p.is_dir():
+        raise NotADirectoryError(f"another_root 不存在或不是文件夹: {another_root_p}")
+
+    # 1) 扫描 B，收集所有文件的 stem（无后缀名）
+    #    例如 "abc.mp4" -> "abc"；"abc.tar.gz" -> "abc.tar"
+    stem_set: set[str] = {f.stem for f in _iter_files(another_root_p)}
+    if not stem_set:
+        return
+
+    # 2) 规范化后缀列表
+    suffix_set = _normalize_suffixes(suffixes)
+    if not suffix_set:
+        return
+
+    # 3) 扫描 A，筛选匹配文件
+    matched: list[Path] = []
+    for f in _iter_files(src_root_p):
+        if f.suffix.lower() in suffix_set and f.stem in stem_set:
+            matched.append(f)
+
+    # 4) 执行 move / copy
+    dst_root_p.mkdir(parents=True, exist_ok=True)
+
+    for f in matched:
+        target = _unique_dst(dst_root_p / f.name)
+
+        # 源文件与目标位置相同，跳过（避免 move 报错）
+        try:
+            if f.resolve() == target.resolve():
+                continue
+        except FileNotFoundError:
+            pass
+
+        if mode == "copy":
+            shutil.copy2(f, target)   # 保留元数据
+        else:
+            shutil.move(str(f), str(target))
