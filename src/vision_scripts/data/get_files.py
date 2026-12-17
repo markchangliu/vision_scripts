@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import os
-import shutil
 from pathlib import Path
-from typing import Literal
+from typing import Iterable, Literal
+import shutil
 
 
 def get_files_with_suffixes(
@@ -89,13 +89,6 @@ def get_files_with_suffixes(
                 break
 
         op(str(f), str(target))
-
-
-from __future__ import annotations
-
-from pathlib import Path
-from typing import Iterable, Literal
-import shutil
 
 
 def _iter_files(root: Path) -> Iterable[Path]:
