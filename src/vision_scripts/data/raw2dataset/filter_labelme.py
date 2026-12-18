@@ -1,6 +1,7 @@
 import json
 import shutil
 from pathlib import Path
+from typing import Union
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".gif"}
 
@@ -9,7 +10,7 @@ def filter_labelme_by_cats(
     img_root: str,
     labelme_root: str,
     include_cats: list[str],
-    export_img_root: str,
+    export_img_root: Union[str, None],
     export_labelme_root: str,
 ) -> None:
     """按类别过滤 labelme 标注，并同步导出图片与过滤后的 json。
@@ -23,8 +24,10 @@ def filter_labelme_by_cats(
     """
     img_root_p = Path(img_root)
     labelme_root_p = Path(labelme_root)
-    export_img_root_p = Path(export_img_root)
     export_labelme_root_p = Path(export_labelme_root)
+
+    if export_img_root is not None:
+        export_img_root_p = Path(export_img_root)
 
     include_set = set(include_cats)
 
@@ -57,9 +60,10 @@ def filter_labelme_by_cats(
         data["shapes"] = filtered_shapes
 
         # 导出图片
-        dst_img = export_img_root_p / rel
-        dst_img.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(img_path, dst_img)
+        if export_img_root is not None:
+            dst_img = export_img_root_p / rel
+            dst_img.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(img_path, dst_img)
 
         # 导出 json
         dst_json = export_labelme_root_p / rel.with_suffix(".json")
